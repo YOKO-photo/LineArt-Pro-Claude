@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image Tracer - ベクター化ツール</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- ===== ヘッダー ===== -->
+    <div class="header">
+        <h1>✨ Image Tracer</h1>
+        <div class="header-info">ベクター化ツール - エッジ検出 + ベクター化</div>
+    </div>
+
+    <!-- ===== メインコンテナ ===== -->
+    <div class="main-container">
+        <!-- ===== 設定パネル ===== -->
+        <div class="settings-panel">
+            <!-- アップロード -->
+            <div class="settings-section">
+                <div class="settings-title">📁 ファイル</div>
+                <div class="upload-area" id="uploadArea">
+                    <p>ドラッグ＆ドロップ</p>
+                    <button class="btn" onclick="document.getElementById('fileInput').click()">
+                        ファイル選択
+                    </button>
+                    <input type="file" id="fileInput" accept="image/png,image/jpeg,image/jpg">
+                </div>
+            </div>
+
+            <!-- カラーモード -->
+            <div class="settings-section">
+                <div class="settings-title">🎨 カラーモード</div>
+                <div class="mode-buttons">
+                    <button class="mode-btn active" data-mode="bw">白黒</button>
+                    <button class="mode-btn" data-mode="gray">グレー</button>
+                    <button class="mode-btn" data-mode="color">カラー</button>
+                    <button class="mode-btn" data-mode="edge">エッジ</button>
+                </div>
+            </div>
+
+            <!-- トレース品質 -->
+            <div class="settings-section">
+                <div class="control-group">
+                    <div class="control-label">
+                        Threshold
+                        <span class="control-value" id="thresholdValue">128</span>
+                    </div>
+                    <input type="range" id="threshold" min="0" max="255" value="128">
+                    <div style="font-size: 10px; color: #5a5a5a;">黒/白の判定値</div>
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <div class="control-group">
+                    <div class="control-label">
+                        Smooth (平滑化)
+                        <span class="control-value" id="smoothValue">2</span>
+                    </div>
+                    <input type="range" id="smooth" min="0" max="5" value="2">
+                    <div style="font-size: 10px; color: #5a5a5a;">パス滑らか度</div>
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <div class="control-group">
+                    <div class="control-label">
+                        Tolerance
+                        <span class="control-value" id="toleranceValue">2</span>
+                    </div>
+                    <input type="range" id="tolerance" min="0.5" max="10" step="0.5" value="2">
+                    <div style="font-size: 10px; color: #5a5a5a;">許容度</div>
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <div class="control-group">
+                    <div class="control-label">
+                        Blur (ノイズ除去)
+                        <span class="control-value" id="blurValue">2</span>
+                    </div>
+                    <input type="range" id="blur" min="0" max="5" value="2">
+                    <div style="font-size: 10px; color: #5a5a5a;">ブラー強度</div>
+                </div>
+            </div>
+
+            <!-- ビューモード -->
+            <div class="settings-section">
+                <div class="settings-title">👁️ 表示モード</div>
+                <div class="view-buttons">
+                    <button class="view-btn active" data-view="original">元画像</button>
+                    <button class="view-btn" data-view="result">SVG</button>
+                    <button class="view-btn" data-view="split">左右比較</button>
+                    <button class="view-btn" data-view="overlay">オーバーレイ</button>
+                </div>
+            </div>
+
+            <!-- ズーム -->
+            <div class="settings-section">
+                <div class="settings-title">🔍 ズーム</div>
+                <div class="zoom-buttons">
+                    <button class="zoom-btn" data-zoom="25">25%</button>
+                    <button class="zoom-btn" data-zoom="50">50%</button>
+                    <button class="zoom-btn active" data-zoom="100">100%</button>
+                    <button class="zoom-btn" data-zoom="200">200%</button>
+                    <button class="zoom-btn" data-zoom="400">400%</button>
+                </div>
+            </div>
+
+            <!-- ダウンロード -->
+            <div class="settings-section">
+                <button class="btn" id="downloadBtn" onclick="downloadSVG()" style="width: 100%;" disabled>
+                    ⬇️ SVGダウンロード
+                </button>
+            </div>
+
+            <!-- リセット -->
+            <div class="settings-section">
+                <button class="btn btn-secondary" onclick="resetApp()" style="width: 100%;">
+                    ↻ リセット
+                </button>
+            </div>
+        </div>
+
+        <!-- ===== プレビューコンテナ ===== -->
+        <div class="preview-container">
+            <div class="preview-header">
+                <h2 id="previewTitle">画像をアップロードしてください</h2>
+            </div>
+
+            <div class="preview-content">
+                <!-- 元画像ビュー -->
+                <div class="canvas-wrapper hidden" id="originalView">
+                    <img id="originalImage" alt="Original">
+                </div>
+
+                <!-- 結果ビュー -->
+                <div class="canvas-wrapper hidden" id="resultView">
+                    <div id="svgContainer"></div>
+                    <div class="loading" id="loading">
+                        <div class="spinner"></div>
+                        <div class="loading-text">トレース中...</div>
+                    </div>
+                </div>
+
+                <!-- 左右比較ビュー -->
+                <div class="canvas-wrapper hidden" id="splitView">
+                    <div class="split-comparison">
+                        <div class="split-pane">
+                            <h3>元画像</h3>
+                            <img id="splitOriginal" alt="Original">
+                        </div>
+                        <div class="split-pane">
+                            <h3>SVG結果</h3>
+                            <div id="splitResult"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- オーバーレイビュー -->
+                <div class="canvas-wrapper hidden" id="overlayView">
+                    <div class="overlay-container">
+                        <img id="overlayImage" alt="Overlay Base">
+                        <div id="overlaySVG"></div>
+                        <div class="slider-container">
+                            <div class="slider-label">
+                                SVG不透明度
+                                <span id="overlayOpacity">70%</span>
+                            </div>
+                            <input type="range" class="slider-input" id="overlaySlider" 
+                                   min="0" max="100" value="70" oninput="updateOverlayOpacity(this.value)">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- プレースホルダー -->
+                <div class="canvas-wrapper" id="placeholderView">
+                    <div class="placeholder">
+                        <span class="placeholder-icon">🖼️</span>
+                        <div>PNG / JPG / JPEG 画像をアップロード</div>
+                        <div style="font-size: 12px; margin-top: 8px; color: #5a5a5a;">
+                            ドラッグ&ドロップまたはファイル選択
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== フッター ===== -->
+    <div class="footer">
+        <div class="status-info">
+            <div class="status-item">
+                <div class="status-indicator ready" id="statusIndicator"></div>
+                <span id="statusText">準備完了</span>
+            </div>
+        </div>
+        <div>Image Tracer © 2024 - HTML/CSS/JavaScript (Canvas API)</div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image Tracer - ベクター化ツール</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #2d2d2d;
+            color: #f0f0f0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* ===== ヘッダー ===== */
+        .header {
+            background-color: #3a3a3a;
+            padding: 16px 24px;
+            border-bottom: 1px solid #4da3ff;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            font-weight: 600;
+            color: #4da3ff;
+        }
+
+        .header-info {
+            font-size: 12px;
+            color: #a0a0a0;
+        }
+
+        /* ===== メインコンテナ ===== */
+        .main-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* ===== 設定パネル ===== */
+        .settings-panel {
+            width: 280px;
+            background-color: #3a3a3a;
+            border-right: 1px solid #4da3ff;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .settings-section {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .settings-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #4da3ff;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .upload-area {
+            border: 2px dashed #4da3ff;
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background-color: rgba(77, 163, 255, 0.05);
+        }
+
+        .upload-area:hover {
+            background-color: rgba(77, 163, 255, 0.15);
+            border-color: #6ab3ff;
+        }
+
+        .upload-area.dragover {
+            background-color: rgba(77, 163, 255, 0.25);
+            border-color: #6ab3ff;
+            transform: scale(1.02);
+        }
+
+        .upload-area p {
+            font-size: 12px;
+            color: #a0a0a0;
+            margin-bottom: 8px;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .btn {
+            padding: 10px 16px;
+            background-color: #4da3ff;
+            color: #2d2d2d;
+            border: none;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn:hover {
+            background-color: #6ab3ff;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(77, 163, 255, 0.3);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-secondary {
+            background-color: #5a5a5a;
+            color: #f0f0f0;
+        }
+
+        .btn-secondary:hover {
+            background-color: #6a6a6a;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* ===== コントロール ===== */
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .control-label {
+            font-size: 11px;
+            color: #a0a0a0;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .control-value {
+            font-weight: 600;
+            color: #4da3ff;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            background: #5a5a5a;
+            border-radius: 3px;
+            outline: none;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            background: #4da3ff;
+            cursor: pointer;
+            border-radius: 50%;
+            transition: all 0.2s ease;
+            box-shadow: 0 2px 8px rgba(77, 163, 255, 0.4);
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            background: #6ab3ff;
+            box-shadow: 0 2px 12px rgba(77, 163, 255, 0.6);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            background: #4da3ff;
+            cursor: pointer;
+            border-radius: 50%;
+            border: none;
+            transition: all 0.2s ease;
+            box-shadow: 0 2px 8px rgba(77, 163, 255, 0.4);
+        }
+
+        input[type="range"]::-moz-range-thumb:hover {
+            background: #6ab3ff;
+            box-shadow: 0 2px 12px rgba(77, 163, 255, 0.6);
+        }
+
+        /* ===== モード選択 ===== */
+        .mode-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .mode-btn {
+            padding: 8px 12px;
+            background-color: #5a5a5a;
+            color: #f0f0f0;
+            border: 2px solid transparent;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .mode-btn.active {
+            background-color: #4da3ff;
+            color: #2d2d2d;
+            border-color: #6ab3ff;
+        }
+
+        .mode-btn:hover {
+            border-color: #4da3ff;
+        }
+
+        /* ===== ビュー選択 ===== */
+        .view-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .view-btn {
+            padding: 8px 12px;
+            background-color: #5a5a5a;
+            color: #f0f0f0;
+            border: 2px solid transparent;
+            border-radius: 6px;
+            font-size: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .view-btn.active {
+            background-color: #4da3ff;
+            color: #2d2d2d;
+            border-color: #6ab3ff;
+        }
+
+        .view-btn:hover {
+            border-color: #4da3ff;
+        }
+
+        /* ===== ズームボタン ===== */
+        .zoom-buttons {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 6px;
+        }
+
+        .zoom-btn {
+            padding: 6px 10px;
+            background-color: #5a5a5a;
+            color: #f0f0f0;
+            border: 1px solid #4da3ff;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .zoom-btn.active {
+            background-color: #4da3ff;
+            color: #2d2d2d;
+        }
+
+        .zoom-btn:hover {
+            background-color: #6ab3ff;
+        }
+
+        /* ===== プレビューエリア ===== */
+        .preview-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .preview-header {
+            background-color: #3a3a3a;
+            padding: 12px 16px;
+            border-bottom: 1px solid #4da3ff;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .preview-header h2 {
+            font-size: 13px;
+            color: #4da3ff;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .preview-content {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+
+        .canvas-wrapper {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow: auto;
+            background-color: #2d2d2d;
+            position: relative;
+        }
+
+        .canvas-wrapper.hidden {
+            display: none;
+        }
+
+        canvas, svg, img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        .comparison-view {
+            flex: 1;
+            display: flex;
+            gap: 0;
+            overflow: hidden;
+        }
+
+        .comparison-pane {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow: auto;
+            background-color: #2d2d2d;
+            position: relative;
+        }
+
+        .comparison-pane h3 {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            font-size: 11px;
+            color: #4da3ff;
+            background-color: rgba(45, 45, 45, 0.8);
+            padding: 4px 8px;
+            border-radius: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .split-comparison {
+            width: 100%;
+            height: 100%;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2px;
+        }
+
+        .split-pane {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: auto;
+            background-color: #2d2d2d;
+            position: relative;
+        }
+
+        .split-pane h3 {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            font-size: 11px;
+            color: #4da3ff;
+            background-color: rgba(45, 45, 45, 0.8);
+            padding: 4px 8px;
+            border-radius: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            z-index: 10;
+        }
+
+        .overlay-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .overlay-container img,
+        .overlay-container svg {
+            position: absolute;
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        .overlay-container svg {
+            opacity: 0.7;
+            mix-blend-mode: screen;
+        }
+
+        .slider-container {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 200px;
+            background-color: rgba(58, 58, 58, 0.95);
+            padding: 12px;
+            border-radius: 6px;
+            border: 1px solid #4da3ff;
+        }
+
+        .slider-label {
+            font-size: 10px;
+            color: #4da3ff;
+            margin-bottom: 8px;
+            text-align: center;
+            font-weight: 600;
+        }
+
+        .slider-label span {
+            display: block;
+            margin-top: 4px;
+            color: #f0f0f0;
+        }
+
+        .slider-input {
+            width: 100%;
+        }
+
+        /* ===== ローディング ===== */
+        .loading {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            z-index: 100;
+        }
+
+        .loading.active {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid #5a5a5a;
+            border-top: 3px solid #4da3ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            font-size: 12px;
+            color: #a0a0a0;
+        }
+
+        /* ===== フッター ===== */
+        .footer {
+            background-color: #3a3a3a;
+            padding: 12px 24px;
+            border-top: 1px solid #4da3ff;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 11px;
+            color: #a0a0a0;
+        }
+
+        .status-info {
+            display: flex;
+            gap: 20px;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .status-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #5a5a5a;
+        }
+
+        .status-indicator.ready {
+            background-color: #4da3ff;
+        }
+
+        .status-indicator.processing {
+            background-color: #ffa500;
+            animation: pulse 1s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* ===== プレースホルダー ===== */
+        .placeholder {
+            text-align: center;
+            color: #5a5a5a;
+            font-size: 14px;
+        }
+
+        .placeholder-icon {
+            font-size: 48px;
+            margin-bottom: 12px;
+            display: block;
+        }
+
+        /* ===== レスポンシブ ===== */
+        @media (max-width: 1024px) {
+            .main-container {
+                flex-direction: column;
+            }
+
+            .settings-panel {
+                width: 100%;
+                border-right: none;
+                border-bottom: 1px solid #4da3ff;
+                max-height: 200px;
+                flex-direction: row;
+                overflow-x: auto;
+                padding: 12px;
+                gap: 16px;
+            }
+
+            .settings-section {
+                flex-shrink: 0;
+                min-width: 160px;
+            }
+
+            .mode-buttons,
+            .view-buttons {
+                grid-template-columns: 1fr;
+            }
+
+            .split-comparison {
+                grid-template-columns: 1fr;
+                grid-template-rows: 1fr 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                gap: 8px;
+                text-align: center;
+            }
+
+            .preview-header {
+                flex-direction: column;
+                gap: 8px;
+            }
+
+            .zoom-buttons {
+                grid-template-columns: repeat(4, 1fr);
+            }
+
+            .footer {
+                flex-direction: column;
+                gap: 8px;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- ===== ヘッダー ===== -->
+    <div class="header">
+        <h1>✨ Image Tracer</h1>
+        <div class="header-info">ベクター化ツール - エッジ検出 + ベクター化</div>
+    </div>
+
+    <!-- ===== メインコンテナ ===== -->
+    <div class="main-container">
+        <!-- ===== 設定パネル ===== -->
+        <div class="settings-panel">
+            <!-- アップロード -->
+            <div class="settings-section">
+                <div class="settings-title">📁 ファイル</div>
+                <div class="upload-area" id="uploadArea">
+                    <p>ドラッグ＆ドロップ</p>
+                    <button class="btn" onclick="document.getElementById('fileInput').click()">
+                        ファイル選択
+                    </button>
+                    <input type="file" id="fileInput" accept="image/png,image/jpeg,image/jpg">
+                </div>
+            </div>
+
+            <!-- カラーモード -->
+            <div class="settings-section">
+                <div class="settings-title">🎨 カラーモード</div>
+                <div class="mode-buttons">
+                    <button class="mode-btn active" data-mode="bw">白黒</button>
+                    <button class="mode-btn" data-mode="gray">グレー</button>
+                    <button class="mode-btn" data-mode="color">カラー</button>
+                    <button class="mode-btn" data-mode="edge">エッジ</button>
+                </div>
+            </div>
+
+            <!-- トレース品質 -->
+            <div class="settings-section">
+                <div class="control-group">
+                    <div class="control-label">
+                        Threshold
+                        <span class="control-value" id="thresholdValue">128</span>
+                    </div>
+                    <input type="range" id="threshold" min="0" max="255" value="128">
+                    <div style="font-size: 10px; color: #5a5a5a;">黒/白の判定値</div>
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <div class="control-group">
+                    <div class="control-label">
+                        Smooth (平滑化)
+                        <span class="control-value" id="smoothValue">2</span>
+                    </div>
+                    <input type="range" id="smooth" min="0" max="5" value="2">
+                    <div style="font-size: 10px; color: #5a5a5a;">パス滑らか度</div>
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <div class="control-group">
+                    <div class="control-label">
+                        Tolerance
+                        <span class="control-value" id="toleranceValue">2</span>
+                    </div>
+                    <input type="range" id="tolerance" min="0.5" max="10" step="0.5" value="2">
+                    <div style="font-size: 10px; color: #5a5a5a;">許容度</div>
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <div class="control-group">
+                    <div class="control-label">
+                        Blur (ノイズ除去)
+                        <span class="control-value" id="blurValue">2</span>
+                    </div>
+                    <input type="range" id="blur" min="0" max="5" value="2">
+                    <div style="font-size: 10px; color: #5a5a5a;">ブラー強度</div>
+                </div>
+            </div>
+
+            <!-- ビューモード -->
+            <div class="settings-section">
+                <div class="settings-title">👁️ 表示モード</div>
+                <div class="view-buttons">
+                    <button class="view-btn active" data-view="original">元画像</button>
+                    <button class="view-btn" data-view="result">SVG</button>
+                    <button class="view-btn" data-view="split">左右比較</button>
+                    <button class="view-btn" data-view="overlay">オーバーレイ</button>
+                </div>
+            </div>
+
+            <!-- ズーム -->
+            <div class="settings-section">
+                <div class="settings-title">🔍 ズーム</div>
+                <div class="zoom-buttons">
+                    <button class="zoom-btn" data-zoom="25">25%</button>
+                    <button class="zoom-btn" data-zoom="50">50%</button>
+                    <button class="zoom-btn active" data-zoom="100">100%</button>
+                    <button class="zoom-btn" data-zoom="200">200%</button>
+                    <button class="zoom-btn" data-zoom="400">400%</button>
+                </div>
+            </div>
+
+            <!-- ダウンロード -->
+            <div class="settings-section">
+                <button class="btn" id="downloadBtn" onclick="downloadSVG()" style="width: 100%;" disabled>
+                    ⬇️ SVGダウンロード
+                </button>
+            </div>
+
+            <!-- リセット -->
+            <div class="settings-section">
+                <button class="btn btn-secondary" onclick="resetApp()" style="width: 100%;">
+                    ↻ リセット
+                </button>
+            </div>
+        </div>
+
+        <!-- ===== プレビューコンテナ ===== -->
+        <div class="preview-container">
+            <div class="preview-header">
+                <h2 id="previewTitle">画像をアップロードしてください</h2>
+            </div>
+
+            <div class="preview-content">
+                <!-- 元画像ビュー -->
+                <div class="canvas-wrapper hidden" id="originalView">
+                    <img id="originalImage" alt="Original">
+                </div>
+
+                <!-- 結果ビュー -->
+                <div class="canvas-wrapper hidden" id="resultView">
+                    <div id="svgContainer"></div>
+                    <div class="loading" id="loading">
+                        <div class="spinner"></div>
+                        <div class="loading-text">トレース中...</div>
+                    </div>
+                </div>
+
+                <!-- 左右比較ビュー -->
+                <div class="canvas-wrapper hidden" id="splitView">
+                    <div class="split-comparison">
+                        <div class="split-pane">
+                            <h3>元画像</h3>
+                            <img id="splitOriginal" alt="Original">
+                        </div>
+                        <div class="split-pane">
+                            <h3>SVG結果</h3>
+                            <div id="splitResult"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- オーバーレイビュー -->
+                <div class="canvas-wrapper hidden" id="overlayView">
+                    <div class="overlay-container">
+                        <img id="overlayImage" alt="Overlay Base">
+                        <div id="overlaySVG"></div>
+                        <div class="slider-container">
+                            <div class="slider-label">
+                                SVG不透明度
+                                <span id="overlayOpacity">70%</span>
+                            </div>
+                            <input type="range" class="slider-input" id="overlaySlider" 
+                                   min="0" max="100" value="70" oninput="updateOverlayOpacity(this.value)">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- プレースホルダー -->
+                <div class="canvas-wrapper" id="placeholderView">
+                    <div class="placeholder">
+                        <span class="placeholder-icon">🖼️</span>
+                        <div>PNG / JPG / JPEG 画像をアップロード</div>
+                        <div style="font-size: 12px; margin-top: 8px; color: #5a5a5a;">
+                            ドラッグ&ドロップまたはファイル選択
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== フッター ===== -->
+    <div class="footer">
+        <div class="status-info">
+            <div class="status-item">
+                <div class="status-indicator ready" id="statusIndicator"></div>
+                <span id="statusText">準備完了</span>
+            </div>
+        </div>
+        <div>Image Tracer © 2024 - HTML/CSS/JavaScript (Canvas API)</div>
+    </div>
+
+    <script>
+        // ===== グローバル変数 =====
+        let currentImage = null;
+        let currentImageData = null;
+        let currentSVG = null;
+        let currentMode = 'bw';
+        let currentView = 'original';
+        let currentZoom = 100;
+        let isProcessing = false;
+
+        // ===== 初期化 =====
+        document.addEventListener('DOMContentLoaded', function() {
+            initEventListeners();
+        });
+
+        function initEventListeners() {
+            // ファイルアップロード
+            const uploadArea = document.getElementById('uploadArea');
+            const fileInput = document.getElementById('fileInput');
+
+            uploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadArea.classList.add('dragover');
+            });
+
+            uploadArea.addEventListener('dragleave', () => {
+                uploadArea.classList.remove('dragover');
+            });
+
+            uploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+                const file = e.dataTransfer.files[0];
+                if (file && isValidImageFile(file)) {
+                    loadImage(file);
+                }
+            });
+
+            fileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (file && isValidImageFile(file)) {
+                    loadImage(file);
+                }
+            });
+
+            // カラーモード
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+                    e.target.classList.add('active');
+                    currentMode = e.target.dataset.mode;
+                    if (currentImage) {
+                        traceImage();
+                    }
+                });
+            });
+
+            // スライダー
+            ['threshold', 'smooth', 'tolerance', 'blur'].forEach(id => {
+                document.getElementById(id).addEventListener('input', (e) => {
+                    const labelId = id + 'Value';
+                    document.getElementById(labelId).textContent = e.target.value;
+                    if (currentImage) {
+                        debounceTrace();
+                    }
+                });
+            });
+
+            // ビューモード
+            document.querySelectorAll('.view-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+                    e.target.classList.add('active');
+                    currentView = e.target.dataset.view;
+                    updateView();
+                });
+            });
+
+            // ズーム
+            document.querySelectorAll('.zoom-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    document.querySelectorAll('.zoom-btn').forEach(b => b.classList.remove('active'));
+                    e.target.classList.add('active');
+                    currentZoom = parseInt(e.target.dataset.zoom);
+                    applyZoom();
+                });
+            });
+        }
+
+        // ===== ファイル検証 =====
+        function isValidImageFile(file) {
+            const validTypes = ['image/png', 'image/jpeg', 'image/jpg'];
+            return validTypes.includes(file.type);
+        }
+
+        // ===== 画像読み込み =====
+        function loadImage(file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                currentImage = e.target.result;
+                document.getElementById('originalImage').src = currentImage;
+                document.getElementById('splitOriginal').src = currentImage;
+                document.getElementById('overlayImage').src = currentImage;
+                
+                updateStatus('processing', 'トレース準備中...');
+                document.getElementById('placeholderView').style.display = 'none';
+                updateView();
+                traceImage();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // ===== トレース実行 =====
+        let traceTimeout;
+        function debounceTrace() {
+            clearTimeout(traceTimeout);
+            traceTimeout = setTimeout(traceImage, 500);
+        }
+
+        function traceImage() {
+            if (!currentImage || isProcessing) return;
+
+            isProcessing = true;
+            updateStatus('processing', 'トレース実行中...');
+            document.getElementById('loading').classList.add('active');
+
+            // Canvas APIで画像を処理
+            const img = new Image();
+            img.onload = function() {
+                try {
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+
+                    // 画像を描画
+                    ctx.drawImage(img, 0, 0);
+                    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    
+                    // 処理実行
+                    processImage(imageData, canvas);
+                } catch (error) {
+                    console.error('トレース処理エラー:', error);
+                    updateStatus('ready', 'エラーが発生しました');
+                    document.getElementById('loading').classList.remove('active');
+                    isProcessing = false;
+                }
+            };
+            img.onerror = function() {
+                console.error('画像の読み込みエラー');
+                updateStatus('ready', '画像読み込みエラー');
+                document.getElementById('loading').classList.remove('active');
+                isProcessing = false;
+            };
+            img.src = currentImage;
+        }
+
+        function processImage(imageData, originalCanvas) {
+            const threshold = parseInt(document.getElementById('threshold').value);
+            const smooth = parseInt(document.getElementById('smooth').value);
+            const tolerance = parseFloat(document.getElementById('tolerance').value);
+            const blur = parseInt(document.getElementById('blur').value);
+
+            // Canvas処理
+            const canvas = document.createElement('canvas');
+            canvas.width = originalCanvas.width;
+            canvas.height = originalCanvas.height;
+            const ctx = canvas.getContext('2d');
+
+            let processedData = imageData;
+
+            // ブラー処理
+            if (blur > 0) {
+                ctx.putImageData(imageData, 0, 0);
+                applyBlur(ctx, canvas, blur);
+                processedData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            }
+
+            // モード別処理
+            if (currentMode === 'bw' || currentMode === 'gray') {
+                processedData = toGrayscale(processedData);
+                if (currentMode === 'bw') {
+                    processedData = threshold_(processedData, threshold);
+                }
+            } else if (currentMode === 'edge') {
+                processedData = sobelEdgeDetection(processedData);
+            }
+
+            // SVG生成
+            const svgString = generateSVG(processedData, canvas.width, canvas.height, smooth, tolerance);
+            currentSVG = svgString;
+
+            // 表示
+            document.getElementById('svgContainer').innerHTML = svgString;
+            document.getElementById('splitResult').innerHTML = svgString;
+            document.getElementById('overlaySVG').innerHTML = svgString;
+
+            applyZoom();
+            isProcessing = false;
+            document.getElementById('loading').classList.remove('active');
+            updateStatus('ready', 'トレース完了');
+            document.getElementById('downloadBtn').disabled = false;
+            updatePreviewTitle();
+        }
+
+        // ===== 画像処理関数 =====
+        function toGrayscale(imageData) {
+            const data = imageData.data;
+            for (let i = 0; i < data.length; i += 4) {
+                const gray = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+                data[i] = gray;
+                data[i + 1] = gray;
+                data[i + 2] = gray;
+            }
+            return imageData;
+        }
+
+        function threshold_(imageData, threshold) {
+            const data = imageData.data;
+            for (let i = 0; i < data.length; i += 4) {
+                const value = data[i] > threshold ? 255 : 0;
+                data[i] = value;
+                data[i + 1] = value;
+                data[i + 2] = value;
+            }
+            return imageData;
+        }
+
+        function applyBlur(ctx, canvas, radius) {
+            // 簡易ガウスブラー
+            for (let i = 0; i < radius; i++) {
+                ctx.filter = `blur(${i + 1}px)`;
+                ctx.drawImage(canvas, 0, 0);
+            }
+        }
+
+        function sobelEdgeDetection(imageData) {
+            const data = imageData.data;
+            const width = imageData.width;
+            const height = imageData.height;
+            const edgeData = new ImageData(width, height);
+            const edgePixels = edgeData.data;
+
+            const sobelX = [[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]];
+            const sobelY = [[-1, -2, -1], [0, 0, 0], [1, 2, 1]];
+
+            for (let y = 1; y < height - 1; y++) {
+                for (let x = 1; x < width - 1; x++) {
+                    let gx = 0, gy = 0;
+
+                    for (let cy = -1; cy <= 1; cy++) {
+                        for (let cx = -1; cx <= 1; cx++) {
+                            const idx = ((y + cy) * width + (x + cx)) * 4;
+                            const pixel = data[idx];
+                            gx += pixel * sobelX[cy + 1][cx + 1];
+                            gy += pixel * sobelY[cy + 1][cx + 1];
+                        }
+                    }
+
+                    const magnitude = Math.sqrt(gx * gx + gy * gy);
+                    const value = magnitude > 50 ? 0 : 255;
+                    const idx = (y * width + x) * 4;
+                    edgePixels[idx] = value;
+                    edgePixels[idx + 1] = value;
+                    edgePixels[idx + 2] = value;
+                    edgePixels[idx + 3] = 255;
+                }
+            }
+
+            return edgeData;
+        }
+
+        // ===== SVG生成 =====
+        function generateSVG(imageData, width, height, smooth, tolerance) {
+            const data = imageData.data;
+            const visited = new Array(width * height).fill(false);
+            const paths = [];
+
+            // エッジピクセルを検出
+            for (let i = 0; i < data.length; i += 4) {
+                const idx = i / 4;
+                if (data[i] < 128 && !visited[idx]) {
+                    const path = traceContour(data, width, height, idx, visited);
+                    if (path.length > 4) {
+                        paths.push(path);
+                    }
+                }
+            }
+
+            // SVG生成
+            let svgContent = `<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" width="400" height="300">
+                <rect width="${width}" height="${height}" fill="white"/>`;
+
+            paths.forEach(path => {
+                const simplified = simplifyPath(path, tolerance);
+                const pathData = pathToSVGString(simplified);
+                svgContent += `<path d="${pathData}" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+            });
+
+            svgContent += '</svg>';
+            return svgContent;
+        }
+
+        function traceContour(data, width, height, startIdx, visited) {
+            const path = [];
+            const startX = startIdx % width;
+            const startY = Math.floor(startIdx / width);
+            let x = startX, y = startY;
+            let direction = 0;
+
+            const directions = [
+                { dx: 1, dy: 0 },   // right
+                { dx: 1, dy: 1 },   // down-right
+                { dx: 0, dy: 1 },   // down
+                { dx: -1, dy: 1 },  // down-left
+                { dx: -1, dy: 0 },  // left
+                { dx: -1, dy: -1 }, // up-left
+                { dx: 0, dy: -1 },  // up
+                { dx: 1, dy: -1 }   // up-right
+            ];
+
+            for (let i = 0; i < 500; i++) {
+                path.push({ x, y });
+                visited[y * width + x] = true;
+
+                let found = false;
+                for (let d = 0; d < 8; d++) {
+                    const nextDir = (direction + d) % 8;
+                    const { dx, dy } = directions[nextDir];
+                    const nx = x + dx;
+                    const ny = y + dy;
+
+                    if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+                        const nextIdx = ny * width + nx;
+                        if (data[nextIdx * 4] < 128) {
+                            x = nx;
+                            y = ny;
+                            direction = nextDir;
+                            found = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (!found || (x === startX && y === startY && path.length > 10)) break;
+            }
+
+            return path;
+        }
+
+        function simplifyPath(path, tolerance) {
+            if (path.length < 3) return path;
+
+            function distance(p1, p2) {
+                return Math.sqrt((p1.x - p2.x) ** 2 + (p1.y - p2.y) ** 2);
+            }
+
+            const simplified = [path[0]];
+            let lastPoint = path[0];
+
+            for (let i = 1; i < path.length - 1; i++) {
+                const d = distance(lastPoint, path[i]);
+                if (d > tolerance) {
+                    simplified.push(path[i]);
+                    lastPoint = path[i];
+                }
+            }
+
+            simplified.push(path[path.length - 1]);
+            return simplified;
+        }
+
+        function pathToSVGString(path) {
+            if (path.length === 0) return '';
+            let d = `M ${path[0].x} ${path[0].y}`;
+            for (let i = 1; i < path.length; i++) {
+                d += ` L ${path[i].x} ${path[i].y}`;
+            }
+            d += ' Z';
+            return d;
+        }
+
+        // ===== ビュー更新 =====
+        function updateView() {
+            document.querySelectorAll('[id$="View"]').forEach(view => {
+                view.classList.add('hidden');
+            });
+
+            switch(currentView) {
+                case 'original':
+                    document.getElementById('originalView').classList.remove('hidden');
+                    break;
+                case 'result':
+                    document.getElementById('resultView').classList.remove('hidden');
+                    break;
+                case 'split':
+                    document.getElementById('splitView').classList.remove('hidden');
+                    break;
+                case 'overlay':
+                    document.getElementById('overlayView').classList.remove('hidden');
+                    break;
+            }
+
+            applyZoom();
+        }
+
+        // ===== ズーム適用 =====
+        function applyZoom() {
+            const scale = currentZoom / 100;
+            const wrappers = document.querySelectorAll('.canvas-wrapper');
+            wrappers.forEach(wrapper => {
+                wrapper.style.zoom = scale;
+            });
+        }
+
+        // ===== オーバーレイ不透明度 =====
+        function updateOverlayOpacity(value) {
+            document.getElementById('overlayOpacity').textContent = value + '%';
+            const svgDiv = document.getElementById('overlaySVG');
+            if (svgDiv) {
+                const svg = svgDiv.querySelector('svg');
+                if (svg) {
+                    svg.style.opacity = value / 100;
+                }
+            }
+        }
+
+        // ===== SVGダウンロード =====
+        function downloadSVG() {
+            if (!currentSVG) return;
+
+            const element = document.createElement('a');
+            element.setAttribute('href', 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(currentSVG));
+            element.setAttribute('download', 'trace.svg');
+            element.style.display = 'none';
+            document.body.appendChild(element);
+            element.click();
+            document.body.removeChild(element);
+
+            updateStatus('ready', 'SVGダウンロード完了');
+        }
+
+        // ===== リセット =====
+        function resetApp() {
+            currentImage = null;
+            currentSVG = null;
+            document.getElementById('fileInput').value = '';
+            document.getElementById('svgContainer').innerHTML = '';
+            document.getElementById('splitResult').innerHTML = '';
+            document.getElementById('overlaySVG').innerHTML = '';
+            document.getElementById('originalImage').src = '';
+            document.getElementById('splitOriginal').src = '';
+            document.getElementById('overlayImage').src = '';
+            
+            document.getElementById('placeholderView').style.display = 'flex';
+            document.querySelectorAll('[id$="View"]').forEach(view => {
+                view.classList.add('hidden');
+            });
+            
+            document.getElementById('downloadBtn').disabled = true;
+            document.getElementById('previewTitle').textContent = '画像をアップロードしてください';
+            updateStatus('ready', '準備完了');
+        }
+
+        // ===== ステータス更新 =====
+        function updateStatus(type, message) {
+            const indicator = document.getElementById('statusIndicator');
+            const text = document.getElementById('statusText');
+            
+            indicator.classList.remove('ready', 'processing');
+            if (type === 'ready') {
+                indicator.classList.add('ready');
+            } else if (type === 'processing') {
+                indicator.classList.add('processing');
+            }
+            
+            text.textContent = message;
+        }
+
+        // ===== プレビュータイトル更新 =====
+        function updatePreviewTitle() {
+            if (!currentImage) return;
+
+            let title = '✏️ 元画像';
+            switch(currentView) {
+                case 'original':
+                    title = '✏️ 元画像';
+                    break;
+                case 'result':
+                    title = '🎯 SVG結果';
+                    break;
+                case 'split':
+                    title = '⚖️ 左右比較';
+                    break;
+                case 'overlay':
+                    title = '🔀 オーバーレイ';
+                    break;
+            }
+            document.getElementById('previewTitle').textContent = title;
+        }
+    </script>
+</body>
+</html>
